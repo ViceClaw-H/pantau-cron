@@ -1,10 +1,16 @@
 name: cron-publish
-# Penembak jadwal Pantau: panggil endpoint Vercel tiap 5 menit.
-# Repo ini publik (menit Actions tak dibatasi) karena scheduler repo utama macet.
+# Rantai mandiri: tiap run memanggil endpoint Pantau, menunggu batas 5 menit berikutnya,
+# lalu memicu run berikutnya — tanpa bergantung scheduler `schedule` GitHub yang macet.
+# Repo ini PUBLIK -> menit Actions tidak dibatasi. Jalannya cukup di-bootstrap 1x.
 on:
-  schedule:
-    - cron: '*/5 * * * *'
   workflow_dispatch: {}
+
+permissions:
+  actions: write
+
+concurrency:
+  group: pantau-chain
+  cancel-in-progress: false
 
 jobs:
   ping:
@@ -14,3 +20,17 @@ jobs:
         run: |
           RESP=$(curl -fsS --max-time 90 "https://pantau-olive.vercel.app/api/cron-publish" || true)
           echo "hasil: ${RESP:0:300}"
+      - name: Tunggu batas 5 menit berikutnya (sejajarkan ke :00/:05/...)
+        run: |
+          SISA=$((300 - $(date +%s) % 300))
+          echo "tidur ${SISA}s"
+          sleep "$SISA"
+      - name: Picu run berikutnya
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/cron-publish.yml/dispatches" \
+            -f ref=main && echo "run berikutnya dipicu"
