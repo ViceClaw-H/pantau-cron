@@ -29,8 +29,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsS -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/cron-publish.yml/dispatches" \
-            -f ref=main && echo "run berikutnya dipicu"
+          curl -sS -o /dev/null -w "%{http_code}" -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/cron-publish.yml/dispatches" -d '{"ref":"main"}' && echo " <- kode HTTP dispatch (204=sukses)"
